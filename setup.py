@@ -10,7 +10,7 @@ else :
 
 setup(
     name = 'pychemiq', 
-    version='1.1.2', 
+    version='1.2.0', 
     license = "Apache Licence",  
     author = "OriginQ",
     include_package_data = True,  
