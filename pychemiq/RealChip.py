@@ -22,7 +22,7 @@ def real_chip_measure(
             api_key=None,
             init_para=None,
             mode = "wait",
-            chip_id="72",
+            chip_id="180",
             shots=1000,
             cloud_url="https://pyqanda-admin.qpanda.cn",
             amend=True,
@@ -55,7 +55,7 @@ def real_chip_measure(
         raise ValueError(err)
 
     chemiq.set_shots(shots)
-    chemiq.setRealChip(mode,chip_id,amend,mapping,circuit_opt,log,wait)
+    chemiq.set_real_chip(mode,chip_id,amend,mapping,circuit_opt,log,wait)
     #chemiq.init_cloud_machine(cloud_url,api_key)
     
     if mode in ["submit","wait"]:

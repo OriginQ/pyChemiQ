@@ -370,5 +370,60 @@ class Test_Mapping:
         pauli = segment_parity(self.fermion)
 
 
+class Test_PartialRegister:
+    """
+    回归测试：ansatz 在某些参数点只占用前几个比特时，
+    能量必须是有限值（不能 NaN / 1e2xx 垃圾）。
+
+    2026-11-11 定位：H2/3-21g（8 比特 / 9 参数）下，只把第 1/3/7 个参数
+    设成非零时，UCC 生成元只剩少数几项 → 电路只触及前 6 个比特 →
+    QPanda3 的 expval_pauli_operator() 按电路比特数分配状态向量，哈密顿量里
+    的高比特项就越界读 → 返回 NaN。修复：在初态电路后补 I 门把整个
+    寄存器占住（见 ChemiQ::getExpectationValue）。
+    """
+
+    def setup_method(self):
+        self.geom = [
+            "H 0 0 0",
+            "H 0 0 0.74"
+        ]
+        self.mol = Molecules(
+            geometry     = self.geom,
+            basis        = "3-21g",
+            multiplicity = 1,
+            charge       = 0
+        )
+        self.mapping_type = MappingType.Jordan_Wigner
+        self.pauli = Transform(self.mol.get_molecular_hamiltonian(), self.mapping_type)
+        self.n_qubits = self.pauli.get_max_index() + 1
+        self.chemiq = ChemiQ()
+        self.chemiq.prepare_vqe(
+            QMachineType.CPU_SINGLE_THREAD,
+            self.mapping_type,
+            self.mol.n_electrons,
+            len(self.pauli.data()),
+            self.n_qubits
+        )
+        self.ansatz = UCC("UCCSD", self.mol.n_electrons, self.mapping_type, chemiq=self.chemiq)
+
+    def test_ucc_single_parameter_is_finite(self):
+        n = self.ansatz.get_para_num()
+        assert self.n_qubits == 8
+        for k in range(n):
+            para = np.zeros(n)
+            para[k] = 0.5
+            energy = self.chemiq.getLossFuncValue(
+                0, list(para), [], 0, 0, self.pauli, self.chemiq.qvec, self.ansatz
+            )[1]
+            assert np.isfinite(energy), "para[%d] -> %r" % (k, energy)
+
+    def test_ucc_zero_parameter_is_hf(self):
+        n = self.ansatz.get_para_num()
+        energy = self.chemiq.getLossFuncValue(
+            0, [0.0] * n, [], 0, 0, self.pauli, self.chemiq.qvec, self.ansatz
+        )[1]
+        assert abs(energy + 1.1229402588372988) < 1e-9
+
+
 if __name__ == "__main__":
     pytest.main("-s test_pychemiq.py")

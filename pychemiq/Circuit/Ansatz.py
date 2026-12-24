@@ -23,6 +23,21 @@ from pychemiq.Transform.Mapping import bravyi_kitaev
 from pychemiq.Utils import get_valid_string
 import sys
 
+_ANSATZ_KIND = {}
+
+
+def ansatz_kind(ansatz):
+    return _ANSATZ_KIND.get(id(ansatz))
+
+
+def _tag(ansatz, kind):
+    try:
+        _ANSATZ_KIND[id(ansatz)] = kind
+    except Exception:
+        pass
+    return ansatz
+
+
 DEF_RESTRICTED                    = "restricted"
 DEF_CUTOFF                        = "cutoff"
 DEF_MAPPING_METHOD                = "mapping method"
@@ -98,7 +113,7 @@ def HardwareEfficient(n_electrons,chemiq=None):
         raise ValueError(err)
     
     ansatz = AnsatzFactory.makeAnsatz("hardwareefficient",chemiq.qvec,n_electrons,ansatz_options)
-    return ansatz
+    return _tag(ansatz, "hardwareefficient")
 
 def SymmetryPreserved(n_electrons,chemiq=None):
     if chemiq == None:
@@ -106,7 +121,7 @@ def SymmetryPreserved(n_electrons,chemiq=None):
         raise ValueError(err)
     
     ansatz = AnsatzFactory.makeAnsatz("symmetrypreserved",chemiq.qvec,n_electrons,ansatz_options)
-    return ansatz
+    return _tag(ansatz, "symmetrypreserved")
 
 def UserDefine(n_electrons,
         circuit=None,
@@ -131,12 +146,9 @@ def UserDefine(n_electrons,
         err = "no circuit or fermion or pauli is assigned"
         raise ValueError(err)
 
-    #if option != None:
-    #    for key in option:
-    #        ansatz_options[key] = option[key]
-    #    option = ansatz_options
-    #else:
-    option = ansatz_options
+    option = dict(ansatz_options)
+    for _stale in (DEF_CIRCUIT, "fermion", "pauli"):
+        option.pop(_stale, None)
     if circuit != None:
         circuit = get_valid_string(circuit)
         option[DEF_CIRCUIT] =  circuit
